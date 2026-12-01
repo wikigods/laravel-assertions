@@ -1,37 +1,45 @@
 <?php
 
-namespace VendorName\Skeleton\Tests;
+namespace Wikigods\LaravelAssertions\Tests;
 
-use Illuminate\Database\Eloquent\Factories\Factory;
 use Orchestra\Testbench\TestCase as Orchestra;
-use VendorName\Skeleton\SkeletonServiceProvider;
+use PHPUnit\Framework\ExpectationFailedException;
+use Wikigods\LaravelAssertions\AssertionsServiceProvider;
+use Wikigods\LaravelAssertions\LaravelAssertions;
 
-class TestCase extends Orchestra
+abstract class TestCase extends Orchestra
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
+    use LaravelAssertions;
 
-        Factory::guessFactoryNamesUsing(
-            fn (string $modelName) => 'VendorName\\Skeleton\\Database\\Factories\\'.class_basename($modelName).'Factory'
-        );
+    protected function getPackageProviders($app): array
+    {
+        return [AssertionsServiceProvider::class];
     }
 
-    protected function getPackageProviders($app)
+    protected function defineEnvironment($app): void
     {
-        return [
-            SkeletonServiceProvider::class,
-        ];
+        $app['config']->set('app.locale', 'en');
+        $app['config']->set('view.paths', [__DIR__.'/Fixtures/views']);
     }
 
-    public function getEnvironmentSetUp($app)
+    protected function defineRoutes($router): void
     {
-        config()->set('database.default', 'testing');
+        $router->get('posts', fn () => 'posts')->name('posts.index');
+    }
 
-        /*
-         foreach (\Illuminate\Support\Facades\File::allFiles(__DIR__ . '/../database/migrations') as $migration) {
-            (include $migration->getRealPath())->up();
-         }
-         */
+    /**
+     * Runs the callback and checks that it fails with exactly this message.
+     */
+    protected function assertFailsWith(string $message, callable $callback): void
+    {
+        try {
+            $callback();
+        } catch (ExpectationFailedException $e) {
+            $this->assertSame($message, $e->getMessage());
+
+            return;
+        }
+
+        $this->fail('The assertion should have failed.');
     }
 }
